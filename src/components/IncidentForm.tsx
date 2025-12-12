@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { PhotoGuide } from "./PhotoGuide";
 import { AudioRecorder } from "./AudioRecorder";
+import { AddressFields, EnderecoData } from "./AddressFields";
+import { MapPreview } from "./MapPreview";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
@@ -43,6 +45,16 @@ interface AdditionalDoc {
 }
 
 export const IncidentForm = () => {
+  const [endereco, setEndereco] = useState<EnderecoData>({
+    logradouro: "",
+    numero: "",
+    complemento: "",
+    bairro: "",
+    cidade: "",
+    uf: "",
+    referencia: ""
+  });
+
   const [formData, setFormData] = useState({
     local_acidente: "",
     onibus: "",
@@ -73,6 +85,37 @@ export const IncidentForm = () => {
   const [additionalDocs, setAdditionalDocs] = useState<AdditionalDoc[]>([]);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [loading, setLoading] = useState(false);
+  const [locationConfirmed, setLocationConfirmed] = useState(false);
+
+  // Check if address is complete enough to show map
+  const showMapPreview = endereco.logradouro.length >= 3 && 
+                          endereco.cidade.length >= 2 && 
+                          endereco.uf.length === 2;
+
+  // Build full address string for submission
+  const buildFullAddress = () => {
+    const parts = [
+      endereco.logradouro,
+      endereco.numero && `nº ${endereco.numero}`,
+      endereco.complemento,
+      endereco.bairro,
+      endereco.cidade,
+      endereco.uf,
+      endereco.referencia && `(Ref: ${endereco.referencia})`
+    ].filter(Boolean);
+    return parts.join(", ");
+  };
+
+  // Update local_acidente when endereco changes
+  useEffect(() => {
+    const fullAddress = buildFullAddress();
+    setFormData(prev => ({ ...prev, local_acidente: fullAddress }));
+    setLocationConfirmed(false);
+  }, [endereco]);
+
+  const handleEnderecoChange = (field: keyof EnderecoData, value: string) => {
+    setEndereco(prev => ({ ...prev, [field]: value }));
+  };
 
   // Cleanup preview URLs on unmount to prevent memory leaks
   useEffect(() => {
@@ -300,6 +343,15 @@ export const IncidentForm = () => {
       toast.success(`Relato registrado com sucesso. Protocolo: ${protocolo}`);
 
       // Reset form
+      setEndereco({
+        logradouro: "",
+        numero: "",
+        complemento: "",
+        bairro: "",
+        cidade: "",
+        uf: "",
+        referencia: ""
+      });
       setFormData({
         local_acidente: "",
         onibus: "",
@@ -316,6 +368,7 @@ export const IncidentForm = () => {
       setImagePreviews({});
       setAdditionalDocs([]);
       setAudioBlob(null);
+      setLocationConfirmed(false);
     } catch (error: any) {
       console.error("Error submitting form:", error);
       if (error instanceof z.ZodError) {
@@ -337,7 +390,7 @@ export const IncidentForm = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="w-full space-y-6 animate-fade-in">
+    <form onSubmit={handleSubmit} className="w-full space-y-6 animate-fade-in safe-area-bottom">
       {/* Header */}
       <div className="space-y-2 text-center mb-8">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight text-foreground">
@@ -381,22 +434,23 @@ export const IncidentForm = () => {
           </Popover>
         </div>
 
-        {/* Local do Acidente */}
-        <div className="space-y-2">
-          <Label htmlFor="local" className="text-sm font-medium text-foreground">
+        {/* Local do Acidente - Campos Estruturados */}
+        <div className="space-y-3">
+          <Label className="text-sm font-medium text-foreground">
             Local do Acidente
           </Label>
-          <Textarea
-            id="local"
-            value={formData.local_acidente}
-            onChange={e => setFormData({ ...formData, local_acidente: e.target.value })}
-            placeholder="Ex: Av. Brasil, 1500, próximo ao posto Shell, em frente ao supermercado Extra - Bairro Centro, Cidade - UF"
-            className="min-h-[80px] bg-input/50 border-border/50 placeholder:text-muted-foreground/50 resize-none"
-            required
+          <AddressFields 
+            endereco={endereco} 
+            onChange={handleEnderecoChange} 
           />
-          <p className="text-xs text-muted-foreground/70">
-            Inclua rua, número, pontos de referência, bairro e cidade para facilitar a localização
-          </p>
+          
+          {/* Map Preview */}
+          {showMapPreview && (
+            <MapPreview 
+              endereco={endereco}
+              onConfirm={() => setLocationConfirmed(true)}
+            />
+          )}
         </div>
 
         {/* Ônibus */}
@@ -682,7 +736,7 @@ export const IncidentForm = () => {
           {/* Document upload buttons */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {/* B.O. Upload */}
-            <label htmlFor="doc-upload-bo" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all">
+            <label htmlFor="doc-upload-bo" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all active:scale-[0.98]">
               <FileText className="h-6 w-6 text-muted-foreground mb-2" />
               <span className="text-xs font-medium text-center">B.O.</span>
               <input
@@ -696,7 +750,7 @@ export const IncidentForm = () => {
             </label>
 
             {/* CNH Upload */}
-            <label htmlFor="doc-upload-cnh" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all">
+            <label htmlFor="doc-upload-cnh" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all active:scale-[0.98]">
               <FileImage className="h-6 w-6 text-muted-foreground mb-2" />
               <span className="text-xs font-medium text-center">CNH</span>
               <input
@@ -710,7 +764,7 @@ export const IncidentForm = () => {
             </label>
 
             {/* Document Veículo Upload */}
-            <label htmlFor="doc-upload-documento-veiculo" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all">
+            <label htmlFor="doc-upload-documento-veiculo" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all active:scale-[0.98]">
               <Car className="h-6 w-6 text-muted-foreground mb-2" />
               <span className="text-xs font-medium text-center">Documento Veículo</span>
               <input
@@ -724,7 +778,7 @@ export const IncidentForm = () => {
             </label>
 
             {/* Audio Upload */}
-            <label htmlFor="doc-upload-audio" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all">
+            <label htmlFor="doc-upload-audio" className="flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-border/50 hover:border-primary/50 bg-input/30 cursor-pointer transition-all active:scale-[0.98]">
               <Mic className="h-6 w-6 text-muted-foreground mb-2" />
               <span className="text-xs font-medium text-center">Áudio</span>
               <input
