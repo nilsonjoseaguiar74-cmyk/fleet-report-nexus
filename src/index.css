@@ -168,3 +168,26 @@ All colors MUST be HSL.
     border: 1px solid var(--glass-border);
   }
 }
+
+/* Safe area for iOS devices with notch */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Small screen optimizations */
+@media (max-width: 359px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+/* Touch optimizations for mobile */
+@media (hover: none) and (pointer: coarse) {
+  button, 
+  [role="button"],
+  input[type="file"] + label {
+    min-height: 44px;
+  }
+}

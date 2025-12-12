@@ -1,5 +1,12 @@
-import { Camera } from "lucide-react";
+import { Camera, Image } from "lucide-react";
 import { useState, useRef } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 
 interface PhotoGuideProps {
   type: "frontal" | "lateral" | "danos" | "contexto";
@@ -33,15 +40,39 @@ const guideInfo = {
 
 export const PhotoGuide = ({ type, onFileSelect, imagePreview, onRemove }: PhotoGuideProps) => {
   const [isAnimating, setIsAnimating] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [showModal, setShowModal] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
   const info = guideInfo[type];
 
   const handleClick = () => {
+    // On iOS/mobile, show modal with options
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    
+    if (isMobile) {
+      setShowModal(true);
+    } else {
+      // On desktop, just open file picker
+      setIsAnimating(true);
+      setTimeout(() => {
+        setIsAnimating(false);
+        galleryInputRef.current?.click();
+      }, 1500);
+    }
+  };
+
+  const handleCameraClick = () => {
+    setShowModal(false);
     setIsAnimating(true);
     setTimeout(() => {
       setIsAnimating(false);
-      inputRef.current?.click();
-    }, 1500);
+      cameraInputRef.current?.click();
+    }, 1000);
+  };
+
+  const handleGalleryClick = () => {
+    setShowModal(false);
+    galleryInputRef.current?.click();
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -52,17 +83,67 @@ export const PhotoGuide = ({ type, onFileSelect, imagePreview, onRemove }: Photo
     }
   };
 
+  const handleCameraError = () => {
+    // If camera fails, fall back to gallery
+    console.log("Camera failed, falling back to gallery");
+    galleryInputRef.current?.click();
+  };
+
   return (
     <div className="relative group">
+      {/* Camera input with capture */}
       <input
-        ref={inputRef}
-        id={`photo-input-${type}`}
+        ref={cameraInputRef}
+        id={`photo-camera-${type}`}
         type="file"
         accept="image/*"
         capture="environment"
         onChange={handleFileChange}
+        onError={handleCameraError}
         className="hidden"
       />
+      
+      {/* Gallery input without capture */}
+      <input
+        ref={galleryInputRef}
+        id={`photo-gallery-${type}`}
+        type="file"
+        accept="image/*"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {/* Selection Modal */}
+      <Dialog open={showModal} onOpenChange={setShowModal}>
+        <DialogContent className="max-w-[280px] rounded-2xl p-4">
+          <DialogHeader>
+            <DialogTitle className="text-center text-base">{info.title}</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCameraClick}
+              className="flex flex-col items-center gap-2 h-auto py-4 px-3"
+            >
+              <Camera className="h-8 w-8 text-primary" />
+              <span className="text-xs font-medium">Tirar Foto</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleGalleryClick}
+              className="flex flex-col items-center gap-2 h-auto py-4 px-3"
+            >
+              <Image className="h-8 w-8 text-primary" />
+              <span className="text-xs font-medium">Galeria</span>
+            </Button>
+          </div>
+          <p className="text-[10px] text-muted-foreground text-center mt-2">
+            {info.instruction}
+          </p>
+        </DialogContent>
+      </Dialog>
       
       {imagePreview ? (
         /* Preview Mode */
@@ -84,7 +165,7 @@ export const PhotoGuide = ({ type, onFileSelect, imagePreview, onRemove }: Photo
             <div className="absolute bottom-2 left-2 right-2 flex gap-2">
               <button
                 type="button"
-                onClick={() => inputRef.current?.click()}
+                onClick={() => setShowModal(true)}
                 className="flex-1 bg-background/80 hover:bg-background text-foreground px-2 py-2 rounded-lg text-xs font-medium transition-all duration-300 backdrop-blur-sm active:scale-95"
               >
                 Refazer
